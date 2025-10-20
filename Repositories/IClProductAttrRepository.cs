@@ -1,0 +1,10 @@
+using ProductDataIngestion.Models;
+
+namespace ProductDataIngestion.Repositories
+{
+    public interface IClProductAttrRepository : IRepository<ClProductAttr>
+    {
+        Task<IEnumerable<ClProductAttr>> GetImportAttributesAsync();
+        Task UpdateProductAttrAsync(ClProductAttr entity);
+    }
+}

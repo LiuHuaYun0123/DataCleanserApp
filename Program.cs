@@ -1,0 +1,71 @@
+﻿using System;
+using Dapper;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using ProductDataIngestion.Repositories;
+using ProductDataIngestion.Services;
+
+namespace ProductDataIngestion
+{
+    public static class Program
+    {
+        public static async Task<int> Main(string[] args)
+        {
+            DefaultTypeMap.MatchNamesWithUnderscores = true;
+            using IHost host = Host.CreateDefaultBuilder(args)
+                .ConfigureAppConfiguration((context, config) =>
+                {
+                    // 支持环境变量（优先），也可以保留 UseDefaultBuilder 的 appsettings.json 支持
+                    config.AddEnvironmentVariables();
+                })
+                .ConfigureServices((context, services) =>
+                {
+                    var configuration = context.Configuration;
+                    // 从环境变量 CONNECTION_STRING 读取；如果没有再用示例默认（请替换为真实连接串或在环境变量中设置）
+                    string connectionString = "Host=localhost;Port=25432;Database=purchase_system;Username=postgres;Password=user";
+
+                    // 注册仓库（按你的实现构造函数：接收 connectionString）
+                    services.AddScoped<IClProductAttrRepository>(_ => new ClProductAttrRepository(connectionString));
+                    services.AddScoped<IAttributeDefinitionRepository>(_ => new AttributeDefinitionRepository(connectionString));
+                    services.AddScoped<ICleansePolicyRepository>(_ => new CleansePolicyRepository(connectionString));
+                    services.AddScoped<IRefTableMapRepository>(_ => new RefTableMapRepository(connectionString));
+                    services.AddScoped<IBrandSourceMapRepository>(_ => new BrandSourceMapRepository(connectionString));
+                    services.AddScoped<IMBrandGRepository>(_ => new MBrandGRepository(connectionString));
+                    services.AddScoped<IMCompanyRepository>(_ => new MCompanyRepository(connectionString));
+                    services.AddScoped<ICategorySourceMapRepository>(_ => new CategorySourceMapRepository(connectionString));
+
+                    // 注册服务
+                    services.AddScoped<CleansingService>();
+                })
+                .Build();
+
+            try
+            {
+                // 使用 scope 执行一次性任务
+                using var scope = host.Services.CreateScope();
+                var svc = scope.ServiceProvider.GetRequiredService<CleansingService>();
+
+                Console.WriteLine("开始初始化 CleansingService...");
+                await svc.InitializeAsync();
+
+                Console.WriteLine("开始处理所有属性...");
+                await svc.ProcessAllAttributesAsync();
+
+                Console.WriteLine("处理完成。");
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"致命错误：{ex}");
+                return 1;
+            }
+            finally
+            {
+                // 可选择等待 host 停止或直接退出
+                await host.StopAsync();
+            }
+        }
+    }
+}
