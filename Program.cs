@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ProductDataIngestion.Repositories;
 using ProductDataIngestion.Services;
+using ProductDataIngestion.Utils;
 
 namespace ProductDataIngestion
 {
@@ -23,10 +24,9 @@ namespace ProductDataIngestion
                 .ConfigureServices((context, services) =>
                 {
                     var configuration = context.Configuration;
-                    // 从环境变量 CONNECTION_STRING 读取；如果没有再用示例默认（请替换为真实连接串或在环境变量中设置）
                     string connectionString = "Host=localhost;Port=25432;Database=purchase_system;Username=postgres;Password=user";
 
-                    // 注册仓库（按你的实现构造函数：接收 connectionString）
+                    // === Repository 注册 ===
                     services.AddScoped<IClProductAttrRepository>(_ => new ClProductAttrRepository(connectionString));
                     services.AddScoped<IAttributeDefinitionRepository>(_ => new AttributeDefinitionRepository(connectionString));
                     services.AddScoped<ICleansePolicyRepository>(_ => new CleansePolicyRepository(connectionString));
@@ -34,11 +34,16 @@ namespace ProductDataIngestion
                     services.AddScoped<IBrandSourceMapRepository>(_ => new BrandSourceMapRepository(connectionString));
                     services.AddScoped<IMBrandGRepository>(_ => new MBrandGRepository(connectionString));
                     services.AddScoped<IMCompanyRepository>(_ => new MCompanyRepository(connectionString));
+                    services.AddScoped<IAttrSourceMapRepository>(_ => new AttrSourceMapRepository(connectionString));
                     services.AddScoped<ICategorySourceMapRepository>(_ => new CategorySourceMapRepository(connectionString));
+                    services.AddScoped<IMCategoryGRepository>(_ => new MCategoryGRepository(connectionString));
+                    services.AddScoped<IMListItemGRepository>(_ => new MListItemGRepository(connectionString));
+                    services.AddScoped<IRefResolverRepository>(_ => new RefResolverRepository(connectionString));
 
-                    // 注册服务
+                    // === Service 注册 ===
                     services.AddScoped<CleansingService>();
                 })
+
                 .Build();
 
             try
@@ -47,18 +52,18 @@ namespace ProductDataIngestion
                 using var scope = host.Services.CreateScope();
                 var svc = scope.ServiceProvider.GetRequiredService<CleansingService>();
 
-                Console.WriteLine("开始初始化 CleansingService...");
+                Logger.Info("初期化を開始します...");
                 await svc.InitializeAsync();
 
-                Console.WriteLine("开始处理所有属性...");
+                Logger.Info("全ての属性データの処理を開始します...");
                 await svc.ProcessAllAttributesAsync();
 
-                Console.WriteLine("处理完成。");
+                Logger.Info("全ての処理が完了しました。");
                 return 0;
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"致命错误：{ex}");
+                Logger.Error($"エラー：{ex}");
                 return 1;
             }
             finally

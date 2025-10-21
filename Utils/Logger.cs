@@ -1,39 +1,59 @@
-using System;
+// フォルダ: Utils
+// ファイル名: Logger.cs
 
-namespace ProductDataIngestion.Utils
+using System;
+using System.IO; // Path.GetFileName を使うために必要
+using System.Runtime.CompilerServices; // Caller Information Attributes を使うために必要
+
+namespace ProductDataIngestion.Utils // あなたのプロジェクト名に合わせてください
 {
     public static class Logger
     {
-        /// <summary>
-        /// 情報レベルのメッセージをコンソールに出力します。
-        /// </summary>
-        /// <param name="message">出力したいメッセージ</param>
-        public static void Info(string message)
+        // ログ出力の共通ロジックをまとめるヘルパーメソッド
+        private static void Log(string level, string message, ConsoleColor? color = null,
+            [CallerLineNumber] int lineNumber = 0,
+            [CallerFilePath] string filePath = "",
+            [CallerMemberName] string memberName = "")
         {
-            // [日時] [INFO] メッセージ の形式で出力します
-            Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [INFO] {message}");
+            // ファイルパスからファイル名だけを取得します (例: C:\...\MyFile.cs -> MyFile.cs)
+            string fileName = Path.GetFileName(filePath);
+
+            string logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [{level}] [{fileName}:{memberName}:{lineNumber}] {message}";
+
+            if (color.HasValue)
+            {
+                Console.ForegroundColor = color.Value;
+                Console.WriteLine(logMessage);
+                Console.ResetColor();
+            }
+            else
+            {
+                Console.WriteLine(logMessage);
+            }
         }
 
-        /// <summary>
-        /// 警告レベルのメッセージをコンソールに黄色で出力します。
-        /// </summary>
-        /// <param name="message">出力したいメッセージ</param>
-        public static void Warn(string message)
+        public static void Info(string message,
+            [CallerLineNumber] int lineNumber = 0,
+            [CallerFilePath] string filePath = "",
+            [CallerMemberName] string memberName = "")
         {
-            Console.ForegroundColor = ConsoleColor.Yellow; // 文字色を黄色に設定
-            Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [WARN] {message}");
-            Console.ResetColor(); // 文字色を元に戻す
+            Log("INFO", message, null, lineNumber, filePath, memberName);
         }
 
-        /// <summary>
-        /// エラーレベルのメッセージをコンソールに赤色で出力します。
-        /// </summary>
-        /// <param name="message">出力したいメッセージ</param>
-        public static void Error(string message)
+        public static void Warn(string message,
+            [CallerLineNumber] int lineNumber = 0,
+            [CallerFilePath] string filePath = "",
+            [CallerMemberName] string memberName = "")
         {
-            Console.ForegroundColor = ConsoleColor.Red; // 文字色を赤色に設定
-            Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [ERROR] {message}");
-            Console.ResetColor(); // 文字色を元に戻す
+            Log("WARN", message, ConsoleColor.Yellow, lineNumber, filePath, memberName);
+        }
+
+        public static void Error(string message,
+            [CallerLineNumber] int lineNumber = 0,
+            [CallerFilePath] string filePath = "",
+            [CallerMemberName] string memberName = "")
+        {
+            Log("ERROR", message, ConsoleColor.Red, lineNumber, filePath, memberName);
         }
     }
 }

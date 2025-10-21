@@ -17,19 +17,18 @@ namespace ProductDataIngestion.Repositories
         }
 
 
-        public async Task<long?> FindBySourceDataAsync(string? sourceId, string? sourceName)
+        public async Task<long?> FindBySourceDataAsync(string? sourceId)
         {
             const string sql = @"
                 SELECT g_brand_id
                 FROM brand_source_map
                 WHERE 
                 is_active = TRUE 
-                AND source_brand_id = @SourceId 
-                AND source_brand_nm = @SourceName;
+                AND source_brand_id = @SourceId;
             ";
             await using var connection = new NpgsqlConnection(_connectionString);
             return await connection.QueryFirstOrDefaultAsync<long?>(sql,
-                            new { SourceId = sourceId, SourceName = sourceName });
+                            new { SourceId = sourceId });
         }
         public Task<IEnumerable<BrandSourceMap>> GetAllAsync() => throw new NotImplementedException();
 
