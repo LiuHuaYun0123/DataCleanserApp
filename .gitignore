@@ -1,0 +1,30 @@
+# Build output directories
+bin/
+obj/
+
+# User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Visual Studio cache files
+.vs/
+
+# Log files
+*.log
+
+# NuGet packages
+*.nupkg
+packages/
+*.snupkg
+
+# Test results
+TestResults/
+
+# Build config
+*.dbmdl
+*.bak
+*.cache
+*.pdb
+*.exe
