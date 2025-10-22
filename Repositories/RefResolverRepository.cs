@@ -28,7 +28,7 @@ namespace ProductDataIngestion.Repositories
             if (string.IsNullOrWhiteSpace(refMap.Hop1Table) ||
                 string.IsNullOrWhiteSpace(refMap.Hop1IdCol))
             {
-                Logger.Error("Hop1Table または Hop1IdCol が未設定!");
+                Logger.Warn("警告：Hop1Table または Hop1IdCol が未設定!");
                 return (null, null);
             }
 
@@ -79,7 +79,7 @@ namespace ProductDataIngestion.Repositories
             if (joinInfo.Count == 0)
             {
                 // JOIN 定義がない場合は失敗扱いにする
-                Logger.Error($"エラー: JOIN定義が存在しません (attr_cd={refMap.AttrCd}, hop1_table={refMap.Hop1Table}, hop2_table={refMap.Hop2Table})");
+                Logger.Warn($"警告: JOIN定義が存在しません (attr_cd={refMap.AttrCd}, hop1_table={refMap.Hop1Table}, hop2_table={refMap.Hop2Table})");
                 return (@"SELECT NULL AS value_cd, NULL AS value_text WHERE 1=0;", new { SourceId = sourceId });
             }
 

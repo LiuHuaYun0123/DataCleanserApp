@@ -39,6 +39,11 @@ namespace ProductDataIngestion
                     services.AddScoped<IMCategoryGRepository>(_ => new MCategoryGRepository(connectionString));
                     services.AddScoped<IMListItemGRepository>(_ => new MListItemGRepository(connectionString));
                     services.AddScoped<IRefResolverRepository>(_ => new RefResolverRepository(connectionString));
+                    services.AddScoped<IMCleanseRuleSetRepository>(_ => new MCleanseRuleSetRepository(connectionString));
+                    services.AddScoped<IAttrSourceMapRepository>(_ => new AttrSourceMapRepository(connectionString));
+                    services.AddScoped<IMListItemGRepository>(_ => new MListItemGRepository(connectionString));
+                    services.AddScoped<IRefResolverRepository>(_ => new RefResolverRepository(connectionString));
+                    services.AddScoped<IMCleanseRuleSetRepository>(_ => new MCleanseRuleSetRepository(connectionString));
 
                     // === Service 注册 ===
                     services.AddScoped<CleansingService>();

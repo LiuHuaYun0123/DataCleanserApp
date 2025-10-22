@@ -15,7 +15,7 @@ namespace ProductDataIngestion.Models
         public string ValueCd { get; set; } = string.Empty;
         public long? GListItemId { get; set; }
         public string DataType { get; set; } = string.Empty;
-        public string QualityFlag { get; set; } = string.Empty;
+        public string QualityStatus { get; set; } = string.Empty;
         public string QualityDetailJson { get; set; } = "{}";
         public string ProvenanceJson { get; set; } = "{}";
         public string RuleVersion { get; set; } = string.Empty;

@@ -29,7 +29,7 @@ namespace ProductDataIngestion.Repositories
         public async Task<IEnumerable<AttributeDefinition>> GetAllAttrDefinitionAsync()
         {
             const string sql = @"
-                SELECT *
+                SELECT attr_cd,data_type,g_list_group_cd,target_table,target_column
                 FROM m_attr_definition
                 WHERE is_active = TRUE;
             ";

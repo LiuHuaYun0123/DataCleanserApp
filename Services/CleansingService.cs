@@ -25,9 +25,11 @@ namespace ProductDataIngestion.Services
         private readonly IMCategoryGRepository _mCategoryGRepo;
         private readonly IMListItemGRepository _mlistItemGRepo;
         private readonly IRefResolverRepository _refResolverRepo;
+        private readonly IMCleanseRuleSetRepository _cleanseRuleSetRepo;
         private Dictionary<string, AttributeDefinition> _definitionCache = new();
         private Dictionary<string, CleansePolicy> _policyCache = new();
         private Dictionary<string, RefTableMap> _refTableMapCache = new();
+        private Dictionary<long, MCleanseRuleSet> _cleanseRuleSetCache = new();
 
         public CleansingService(
             IClProductAttrRepository productAttrRepo,
@@ -41,7 +43,8 @@ namespace ProductDataIngestion.Services
             ICategorySourceMapRepository categorySourceMapRepo,
             IMCategoryGRepository mCategoryGRepo,
             IMListItemGRepository mlistItemGRepo,
-            IRefResolverRepository refResolverRepo)
+            IRefResolverRepository refResolverRepo,
+            IMCleanseRuleSetRepository cleanseRuleSetRepo)
         {
             _productAttrRepo = productAttrRepo;
             _definitionRepo = definitionRepo;
@@ -55,33 +58,46 @@ namespace ProductDataIngestion.Services
             _mCategoryGRepo = mCategoryGRepo;
             _mlistItemGRepo = mlistItemGRepo;
             _refResolverRepo = refResolverRepo;
+            _cleanseRuleSetRepo = cleanseRuleSetRepo;
         }
 
         public async Task InitializeAsync()
         {
             Logger.Info("キャッシュをロードしています...");
+
             await Task.WhenAll(
-                // 項目定義マスタから全件取得してキャッシュに保存
+                // 項目定義マスタ(m_attr_definition)から全件取得してキャッシュに保存
                 Task.Run(async () =>
                 {
                     var items = await _definitionRepo.GetAllAttrDefinitionAsync();
                     _definitionCache = items.ToDictionary(i => i.AttrCd);
                 }),
-                // クレンジングルール定義テーブルから全件取得してキャッシュに保存
+
+                    // クレンジングルールセット（m_cleanse_rule_set）を全件取得してキャッシュに保存
+                    Task.Run(async () =>
+                    {
+                        var items = await _cleanseRuleSetRepo.GetAllAsync();
+                        _cleanseRuleSetCache = items.ToDictionary(i => i.RuleSetId);
+                    }),
+
+                // クレンジングポリシーテーブル（m_attr_cleanse_policy）を全件取得してキャッシュに保存
                 Task.Run(async () =>
                 {
                     var items = await _policyRepo.GetAllAsync();
                     _policyCache = items.ToDictionary(i => i.AttrCd);
                 }),
-                // 参照マスタ対応マップテーブルから全件取得してキャッシュに保存
+
+                // 参照マスタ対応マップテーブル(m_ref_table_map)から全件取得してキャッシュに保存
                 Task.Run(async () =>
                 {
                     var items = await _refTableMapRepo.GetAllAsync();
                     _refTableMapCache = items.ToDictionary(i => i.AttrCd);
                 })
             );
+
             Logger.Info("キャッシュをロードしました！");
         }
+
 
         // cl_product_attrからすべての属性を取得し、クレンジングを実行
         public async Task ProcessAllAttributesAsync()
@@ -100,7 +116,7 @@ namespace ProductDataIngestion.Services
             if (!_definitionCache.TryGetValue(attr.AttrCd, out var definition) ||
                 !_policyCache.TryGetValue(attr.AttrCd, out var policy))
             {
-                Logger.Info($"警告: 項目コード '{attr.AttrCd}' の定義またはポリシーが見つかりません。処理をスキップします。");
+                Logger.Warn($"警告: 項目コード '{attr.AttrCd}' の定義またはポリシーが見つかりません。処理をスキップします。");
                 return;
             }
 
@@ -114,7 +130,8 @@ namespace ProductDataIngestion.Services
                     break;
                 case "TEXT":
                 case "NUM":
-                    // await HandleTextTypeAsync(attr, definition, policy);
+                case "TIMESTAMPTZ":
+                    await HandleNormalizeTypeAsync(attr, definition, policy);
                     break;
             }
         }
@@ -124,7 +141,7 @@ namespace ProductDataIngestion.Services
         {
             if (!_refTableMapCache.TryGetValue(attr.AttrCd, out var refMap))
             {
-                Logger.Info($"警告: 参照マスタ対応マップの中で、項目コード '{attr.AttrCd}' が見つかりません。処理をスキップします。");
+                Logger.Warn($"警告: 参照マスタ対応マップの中で、項目コード '{attr.AttrCd}' が見つかりません。処理をスキップします。");
                 return;
             }
 
@@ -141,7 +158,7 @@ namespace ProductDataIngestion.Services
             }
             else
             {
-                Logger.Info($"INFO: 参照結果なし (attr_cd={attr.AttrCd}, source_id={attr.SourceId}, source_label={attr.SourceLabel})");
+                Logger.Warn($"INFO: 参照結果なし (attr_cd={attr.AttrCd}, source_id={attr.SourceId}, source_label={attr.SourceLabel})");
             }
 
             if (finalValueCd != null || finalValueText != null)
@@ -164,7 +181,7 @@ namespace ProductDataIngestion.Services
             var gListItemId = await _attrSourceMapRepository.FindBySourceDataAsync(attr.SourceId, attr.SourceLabel);
             if (gListItemId == null)
             {
-                Logger.Info($"INFO: attr_source_map に一致するレコードが見つかりません (source_id={attr.SourceId}, source_label={attr.SourceLabel})");
+                Logger.Warn($"警告: attr_source_map に一致するレコードが見つかりません (source_id={attr.SourceId}, source_label={attr.SourceLabel})");
                 return;
             }
 
@@ -172,19 +189,72 @@ namespace ProductDataIngestion.Services
             var listItem = await _mlistItemGRepo.GetByListItemIdAsync(gListItemId.Value);
             if (listItem == null)
             {
-                Logger.Info($"INFO: m_list_item_g に一致する g_list_item_id={gListItemId.Value} のレコードが見つかりません");
+                Logger.Warn($"警告: m_list_item_g に一致する g_list_item_id={gListItemId.Value} のレコードが見つかりません");
                 return;
             }
 
             // Step 3: cl_product_attr に value_cd, value_text, g_list_item_id を設定
             attr.ValueCd = listItem.GItemCd;
             attr.ValueText = listItem.GItemLabel;
-            attr.GListItemId = gListItemId.Value;
 
             // Step 4: 更新
             await _productAttrRepo.UpdateProductAttrAsync(attr);
 
-            Logger.Info($"LIST型処理完了: value_cd={listItem.GItemCd}, value_text={listItem.GItemLabel}, g_list_item_id={gListItemId.Value}");
+            Logger.Info($"LIST型処理完了: value_cd={listItem.GItemCd}, value_text={listItem.GItemLabel}");
         }
+
+        // TEXT / NUM / DATE タイプの属性を処理
+        private async Task HandleNormalizeTypeAsync(ClProductAttr attr, AttributeDefinition definition, CleansePolicy policy)
+        {
+            if (string.IsNullOrWhiteSpace(attr.SourceRaw))
+            {
+                attr.QualityStatus = "NG";
+                attr.QualityDetailJson = "{\"error\":\"empty_source_raw\"}";
+                await _productAttrRepo.UpdateProductAttrAsync(attr);
+                return;
+            }
+
+            string raw = attr.SourceRaw.Trim();
+            string? valueText = null;
+            decimal? valueNum = null;
+            DateTime? valueDate = null;
+
+            try
+            {
+                switch (definition.DataType)
+                {
+                    case "TEXT":
+                        valueText = NormalizeHelper.NormalizeText(raw);
+                        break;
+                    case "NUM":
+                        valueNum = NormalizeHelper.NormalizeNumber(raw);
+                        break;
+                    case "TIMESTAMPTZ":
+                        valueDate = NormalizeHelper.NormalizeDate(raw);
+                        break;
+                    default:
+                        Logger.Warn($"未対応のデータタイプ: {definition.DataType} (attr_cd={attr.AttrCd})");
+                        break;
+                }
+
+
+                attr.ValueText = valueText;
+                attr.ValueNum = valueNum;
+                attr.ValueDate = valueDate;
+                attr.QualityStatus = "OK";
+                attr.QualityDetailJson = null;
+            }
+            catch (Exception ex)
+            {
+                // 正規化失敗時
+                attr.QualityStatus = "NG";
+                attr.QualityDetailJson = $"{{\"error\":\"{ex.Message}\"}}";
+            }
+
+            await _productAttrRepo.UpdateProductAttrAsync(attr);
+        }
+
+
+
     }
 }

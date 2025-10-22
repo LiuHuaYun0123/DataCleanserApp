@@ -43,7 +43,8 @@ namespace ProductDataIngestion.Repositories
                     value_text = @ValueText,
                     value_num = @ValueNum,
                     value_date = @ValueDate,
-                    g_list_item_id = @GListItemId,
+
+
                     cre_at = COALESCE(cre_at, now()),
                     upd_at = now()
                 WHERE
