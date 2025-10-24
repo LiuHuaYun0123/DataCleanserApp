@@ -1,0 +1,106 @@
+using System;
+using System.Text.Json;
+
+namespace ProductDataIngestion.Utils
+{
+    /// <summary>
+    /// クレンジング結果（quality_detail_json / provenance_json）を生成するヘルパークラス。
+    /// REF / LIST / TEXT / NUM / DATE 全て共通。
+    /// </summary>
+    public static class QualityLogHelper
+    {
+        /// <summary>
+        /// quality_detail_json を生成する。
+        /// </summary>
+        public static string BuildQualityDetail(
+            string result,
+            string reasonCd,
+            string message,
+            string sourceRaw,
+            string? valueText = null,
+            decimal? valueNum = null,
+            DateTime? valueDate = null,
+            string? valueCd = null
+        )
+        {
+            var obj = new
+            {
+                result,
+                reason_cds = new[] { reasonCd },
+                messages = string.IsNullOrWhiteSpace(message) ? null : new[] { message },
+                evidence = new
+                {
+                    source_raw = sourceRaw,
+                    value_text = valueText,
+                    value_num = valueNum,
+                    value_date = valueDate,
+                    value_cd = valueCd
+                }
+            };
+
+            var options = new JsonSerializerOptions
+            {
+                IgnoreNullValues = true,  // null 値のプロパティは出力しない（＝無視する）
+                WriteIndented = false     // JSONを1行で出力
+            };
+
+
+            return JsonSerializer.Serialize(obj, options);
+        }
+        /// <summary>
+        /// provenance_json（出処履歴）を生成する。
+        /// </summary>
+        public static string BuildProvenance(
+            long ruleSetId,
+            string ruleVersion,
+            long policyId,
+            string attrCd,
+            string matcherKind,
+            int stepNo,
+            string sourceRaw,
+            string groupCompanyCd,
+            string batchId,
+            string tempRowId,
+            string workerId
+        )
+        {
+            var provenance = new
+            {
+                stage = "CLEANSE",
+                rule = new
+                {
+                    rule_set_id = ruleSetId,
+                    rule_version = ruleVersion,
+                    policy_id = policyId,
+                    attr_cd = attrCd,
+                    matcher_kind = matcherKind,
+                    step_no = stepNo
+                },
+                input = new
+                {
+                    source_raw = sourceRaw,
+                    context = new
+                    {
+                        group_company_cd = groupCompanyCd
+                    }
+                },
+                audit = new
+                {
+                    batch_id = batchId,
+                    temp_row_id = tempRowId,  // UUIDはstringのままでOK
+                    run_at = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                    worker_id = workerId
+                }
+            };
+
+            var options = new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                IgnoreNullValues = false
+            };
+
+            return JsonSerializer.Serialize(provenance, options);
+        }
+    }
+}
+

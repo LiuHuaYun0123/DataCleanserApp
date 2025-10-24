@@ -15,7 +15,7 @@ namespace ProductDataIngestion.Repositories
             _connectionString = connectionString;
         }
 
-        public async Task<IEnumerable<ClProductAttr>> GetImportAttributesAsync()
+        public async Task<IEnumerable<ClProductAttr>> GetImportAttributesAsync(string batchId)
         {
             const string sql = @"
                 SELECT 
@@ -26,11 +26,19 @@ namespace ProductDataIngestion.Repositories
                     source_id,
                     source_label,
                     source_raw
-                FROM cl_product_attr;
+                FROM cl_product_attr
+                WHERE 
+                    batch_id = @BatchId
+                    AND value_text IS NULL
+                    AND value_num IS NULL
+                    AND value_date IS NULL
+                    AND value_cd IS NULL;
             ";
+
             await using var connection = new NpgsqlConnection(_connectionString);
-            return await connection.QueryAsync<ClProductAttr>(sql);
+            return await connection.QueryAsync<ClProductAttr>(sql, new { BatchId = batchId });
         }
+
 
         // クレンジングが完了した属性レコードをデータベースに更新します。
         public async Task UpdateProductAttrAsync(ClProductAttr entity)
@@ -43,8 +51,9 @@ namespace ProductDataIngestion.Repositories
                     value_text = @ValueText,
                     value_num = @ValueNum,
                     value_date = @ValueDate,
-
-
+                    quality_status = @QualityStatus,
+                    quality_detail_json = @QualityDetailJson,
+                    provenance_json = @ProvenanceJson,
                     cre_at = COALESCE(cre_at, now()),
                     upd_at = now()
                 WHERE

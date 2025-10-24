@@ -26,10 +26,22 @@ namespace ProductDataIngestion.Repositories
             await using var connection = new NpgsqlConnection(_connectionString);
             return await connection.QueryFirstOrDefaultAsync<MListItemG>(sql, new { Id = id });
         }
+
+        public async Task<IEnumerable<MListItemG>> GetAllAsync()
+        {
+            const string sql = @"
+        SELECT g_item_cd, g_item_label
+        FROM m_list_item_g
+        WHERE is_active = TRUE;
+    ";
+            await using var conn = new NpgsqlConnection(_connectionString);
+            return await conn.QueryAsync<MListItemG>(sql);
+        }
+
+
         public Task<MListItemG?> GetByIdAsync(long id) => throw new NotImplementedException();
         public Task AddAsync(MListItemG entity) => throw new NotImplementedException();
         public Task DeleteAsync(MListItemG entity) => throw new NotImplementedException();
-        public Task<IEnumerable<MListItemG>> GetAllAsync() => throw new NotImplementedException();
         public Task UpdateAsync(MListItemG entity) => throw new NotImplementedException();
     }
 }
